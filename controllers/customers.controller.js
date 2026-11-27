@@ -3,7 +3,17 @@ import { pool } from '../db.js';
 const columns = 'customer_id, full_name, phone, email';
 
 export async function list(req, res) {
-  const { rows } = await pool.query(`SELECT ${columns} FROM customers ORDER BY customer_id`);
+  const { full_name } = req.query;
+  if (full_name !== undefined && (typeof full_name !== 'string' || full_name.includes('\0'))) {
+    return res.status(400).json({ error: 'Параметр full_name должен быть строкой' });
+  }
+
+  const { rows } = await pool.query(
+    `SELECT ${columns} FROM customers
+     WHERE ($1::text IS NULL OR strpos(lower(full_name), lower($1)) > 0)
+     ORDER BY customer_id`,
+    [full_name?.trim() || null],
+  );
   res.json(rows);
 }
 

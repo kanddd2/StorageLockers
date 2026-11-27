@@ -18,6 +18,15 @@ const array = (name) => ({ type: 'array', items: ref(name) });
 const pathId = { in: 'path', name: 'id', required: true, schema: id };
 const queryId = (name) => ({ in: 'query', name, schema: id });
 const queryStatus = (values) => ({ in: 'query', name: 'status', schema: { type: 'string', enum: values } });
+const listParameters = {
+  '/lockers': [queryId('type_id'), queryStatus(lockerStatuses)],
+  '/customers': [{
+    in: 'query',
+    name: 'full_name',
+    description: 'Поиск по части ФИО без учёта регистра',
+    schema: { type: 'string', example: 'Иванов' },
+  }],
+};
 const invalid = result('Некорректный запрос', ref('Error'));
 const html = { 'text/html': { schema: { type: 'string' } } };
 const invalidBody = {
@@ -60,12 +69,12 @@ export function swaggerDocument() {
   for (const { path, tag, model, input, output } of resources) {
     schemas[model] = output;
     schemas[`${model}Input`] = input;
-    const filters = path === '/lockers'
-      ? { parameters: [queryId('type_id'), queryStatus(lockerStatuses)] }
-      : {};
+    const parameters = listParameters[path];
     const writeConflict = path === '/customers' ? {} : { 409: conflict };
     paths[`/api${path}`] = {
-      get: operation(tag, 'Получить список', { 200: result('Список записей', array(model)), ...(filters.parameters && { 400: invalid }) }, filters),
+      get: operation(tag, 'Получить список', {
+        200: result('Список записей', array(model)), ...(parameters && { 400: invalid }),
+      }, parameters ? { parameters } : {}),
       post: operation(tag, 'Создать запись', { 201: result('Запись создана', ref(model)), 400: invalidBody, ...writeConflict }, {
         requestBody: body(`${model}Input`),
       }),
